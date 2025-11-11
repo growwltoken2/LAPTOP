@@ -1,7 +1,18 @@
-import type { Actions } from './$types';
+// src/routes/cart/+page.server.ts
+import type { Actions, PageServerLoad } from './$types';
 import { validateRequest } from '$lib/server/auth';
 import { redirect } from '@sveltejs/kit';
 
+// 👇 This gives your +page.svelte access to `data.user`
+export const load: PageServerLoad = async (event) => {
+  const { user } = await validateRequest(event);
+  if (!user) throw redirect(302, '/login');
+
+  // `user` already includes isAdmin from your DB
+  return { user };
+};
+
+// 👇 Your existing placeOrder action (kept exactly, just moved under `actions`)
 export const actions: Actions = {
   placeOrder: async (event) => {
     const { request, cookies } = event;
@@ -26,7 +37,10 @@ export const actions: Actions = {
       cart = [];
     }
 
-    const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const total = cart.reduce(
+      (sum, item) => sum + item.price * item.quantity,
+      0
+    );
 
     const newOrder = {
       id: `ORD-${Date.now()}`,

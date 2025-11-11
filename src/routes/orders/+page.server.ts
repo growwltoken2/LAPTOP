@@ -1,6 +1,8 @@
 import type { PageServerLoad, Actions } from './$types';
 import { validateRequest } from '$lib/server/auth';
 import { redirect } from '@sveltejs/kit';
+// If you have an `auth` export (e.g. Lucia), uncomment this:
+// import { auth } from '$lib/server/auth';
 
 export const load: PageServerLoad = async (event) => {
   const { user } = await validateRequest(event);
@@ -64,7 +66,7 @@ export const actions: Actions = {
 
     const updated = orders.map((o) => {
       if (o.id === orderId) {
-        const updatedOrder = { ...o, status: newStatus };
+        const updatedOrder: any = { ...o, status: newStatus };
         if (newStatus === 'Shipped') {
           const deliveryTime = new Date(Date.now() + 60000); // 1 minute later
           updatedOrder.expectedDelivery = deliveryTime.toISOString();
@@ -113,7 +115,7 @@ export const actions: Actions = {
     return { success: true };
   },
 
-  // ✅ New delete action (works regardless of status)
+  // ✅ deleteOrder action
   deleteOrder: async (event) => {
     const { user } = await validateRequest(event);
     if (!user) throw redirect(302, '/login');
@@ -138,5 +140,24 @@ export const actions: Actions = {
     });
 
     return { success: true };
+  },
+
+  // ✅ NEW: logout action for this page
+  logout: async (event) => {
+    // If your validateRequest returns a session, you can use it here:
+    // const { session } = await validateRequest(event);
+
+    // Example for Lucia-style auth (adapt to your setup):
+    // if (session) {
+    //   await auth.invalidateSession(session.id);
+    //   event.locals.auth.setSession(null);
+    // }
+
+    // If you store your own auth cookies, clear them here instead.
+    // For example:
+    // event.cookies.delete('auth_session', { path: '/' });
+
+    // Finally redirect to login (or homepage)
+    throw redirect(302, '/login');
   }
 };

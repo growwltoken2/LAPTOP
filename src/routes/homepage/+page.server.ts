@@ -1,3 +1,4 @@
+// src/routes/homepage/+page.server.ts
 import { redirect, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import {
@@ -35,22 +36,6 @@ export const actions: Actions = {
 
     await invalidateSession(session.id);
     deleteSessionTokenCookie(event);
-    return redirect(302, '/login');
-  },
-
-  addToCart: async (event) => {
-    const formData = await event.request.formData();
-    const product = formData.get('product');
-
-    const { user } = await validateRequest(event);
-    if (!user) return fail(401);
-
-    // ✅ Replace this with real cart logic (e.g. DB insert, session update)
-    console.log(`✅ Added to cart for ${user.username}: ${product}`);
-
-    return {
-      success: true,
-      message: `${product} added to cart.`
-    };
+    throw redirect(302, '/login');
   }
 };

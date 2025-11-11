@@ -24,7 +24,9 @@ export const load: PageServerLoad = async (event) => {
   return {
     user: {
       id: user.id,
-      username: user.username
+      username: user.username,
+      // ✅ forward isAdmin so the navbar can see it
+      isAdmin: (user as any).isAdmin
     },
     stats
   };

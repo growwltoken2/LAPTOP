@@ -43,6 +43,40 @@ export const actions: Actions = {
 			return fail(400, { message: 'Incorrect username or password' });
 		}
 
+		// ⭐ NEW: ensure this user exists in the "users" cookie used by the admin dashboard
+		try {
+			type SimpleUser = {
+				id: string;
+				username: string;
+				isAdmin: boolean;
+			};
+
+			let users: SimpleUser[] = [];
+			try {
+				users = JSON.parse(event.cookies.get('users') ?? '[]');
+			} catch {
+				users = [];
+			}
+
+			if (!users.find((u) => u.id === existingUser.id)) {
+				users.push({
+					id: existingUser.id,
+					username: existingUser.username,
+					// if your table has isAdmin, great; otherwise default false
+					isAdmin: (existingUser as any).isAdmin ?? false
+				});
+			}
+
+			event.cookies.set('users', JSON.stringify(users), {
+				path: '/',
+				httpOnly: true,
+				sameSite: 'strict',
+				maxAge: 60 * 60 * 24 * 30 // 30 days
+			});
+		} catch {
+			// If this fails, don't break login; dashboard will just not see this user in the cookie yet.
+		}
+
 		const sessionToken = auth.generateSessionToken();
 		const session = await auth.createSession(sessionToken, existingUser.id);
 		auth.setSessionTokenCookie(event, sessionToken, session.expiresAt);
@@ -71,8 +105,39 @@ export const actions: Actions = {
 		});
 
 		try {
+			// insert into DB
 			await db.insert(table.user).values({ id: userId, username, passwordHash });
 
+			// ⭐ NEW: also update the "users" cookie for admin dashboard / Users page
+			type SimpleUser = {
+				id: string;
+				username: string;
+				isAdmin: boolean;
+			};
+
+			let users: SimpleUser[] = [];
+			try {
+				users = JSON.parse(event.cookies.get('users') ?? '[]');
+			} catch {
+				users = [];
+			}
+
+			if (!users.find((u) => u.id === userId)) {
+				users.push({
+					id: userId,
+					username: username as string,
+					isAdmin: false // default; you can manually set admin in DB later
+				});
+			}
+
+			event.cookies.set('users', JSON.stringify(users), {
+				path: '/',
+				httpOnly: true,
+				sameSite: 'strict',
+				maxAge: 60 * 60 * 24 * 30
+			});
+
+			// existing session logic
 			const sessionToken = auth.generateSessionToken();
 			const session = await auth.createSession(sessionToken, userId);
 			auth.setSessionTokenCookie(event, sessionToken, session.expiresAt);
@@ -90,7 +155,12 @@ function generateUserId() {
 }
 
 function validateUsername(username: unknown): username is string {
-	return typeof username === 'string' && username.length >= 3 && username.length <= 31 && /^[a-z0-9_-]+$/.test(username);
+	return (
+		typeof username === 'string' &&
+		username.length >= 3 &&
+		username.length <= 31 &&
+		/^[a-z0-9_-]+$/.test(username)
+	);
 }
 
 function validatePassword(password: unknown): password is string {
